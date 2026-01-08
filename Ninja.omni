@@ -1,0 +1,135 @@
+import pygame import sys import os
+
+Initialize Pygame
+
+pygame.init()
+
+----------------------------
+
+OmniCode Runtime Classes
+
+----------------------------
+
+class Box: def init(self, value): self.value = value
+
+class ScreenLoop: def init(self): self.running = True
+
+----------------------------
+
+Simple Interpreter Functions
+
+----------------------------
+
+def Update(box, change): box.value += change if box.value < 0: box.value = 0
+
+Simple 'say' replacement for output
+
+def say(msg): print(msg)
+
+----------------------------
+
+Load OmniCode Script
+
+----------------------------
+
+script_file = sys.argv[1] if len(sys.argv) > 1 else 'game.omi' if not os.path.exists(script_file): print(f"File not found: {script_file}") sys.exit()
+
+with open(script_file, 'r') as f: lines = [line.strip() for line in f if line.strip()]
+
+----------------------------
+
+Runtime Variables
+
+----------------------------
+
+variables = {} loop = False width, height = 800, 600 screen = None clock = pygame.time.Clock()
+
+----------------------------
+
+Simple Parser / Runner
+
+----------------------------
+
+for line in lines: # Start / End if line.startswith('/Omni'): continue if line.startswith('(Omni)/'): break
+
+# System detection
+if line.startswith('System('):
+    platform = line[line.find('(')+1:line.find(')')]
+    say(f"Platform detected: {platform}")
+    continue
+
+# Screen setup
+if line.startswith('Width ='):
+    width = int(line.split('=')[1].strip())
+    continue
+if line.startswith('Height ='):
+    height = int(line.split('=')[1].strip())
+    continue
+
+# Import / Assets
+if line.startswith('Import('):
+    asset = line[line.find('(')+1:line.find(')')].strip()
+    say(f"Imported asset: {asset}")
+    continue
+
+# Box variables
+if '=' in line and 'Box(' in line:
+    var_name = line.split('=')[0].strip()
+    value_part = line[line.find('Box(')+4:line.find(')')]
+    try:
+        value = eval(value_part)
+    except:
+        value = value_part
+    variables[var_name] = Box(value)
+    continue
+
+# Update function
+if line.startswith('Update('):
+    inside = line[line.find('(')+1:line.find(')')]
+    var_name, change = inside.split(',')
+    var_name = var_name.strip()
+    change = eval(change.strip())
+    if var_name in variables:
+        Update(variables[var_name], change)
+    continue
+
+# Conditional 'then'
+if 'then' in line:
+    condition, action = line.split('then')
+    condition = condition.strip()
+    action = action.strip()
+    # Simple variable comparison
+    for var in variables:
+        condition = condition.replace(var, f'variables["{var}"].value')
+    if eval(condition):
+        if action.startswith('say'):
+            msg = action[action.find('"')+1:action.rfind('"')]
+            say(msg)
+        elif '=' in action and 'Box(' in action:
+            var_name = action.split('=')[0].strip()
+            value_part = action[action.find('Box(')+4:action.find(')')]
+            try:
+                value = eval(value_part)
+            except:
+                value = value_part
+            variables[var_name].value = value
+    continue
+
+# Screen loop
+if line.startswith('Screen = Loop'):
+    loop = True
+    screen = pygame.display.set_mode((width,height))
+
+----------------------------
+
+Main Pygame Loop
+
+----------------------------
+
+while loop: for event in pygame.event.get(): if event.type == pygame.QUIT: loop = False
+
+screen.fill((50,50,50))
+pygame.display.flip()
+clock.tick(60)
+
+pygame.quit()
